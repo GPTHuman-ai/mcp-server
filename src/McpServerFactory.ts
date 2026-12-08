@@ -5,18 +5,20 @@ import { z } from "zod";
 
 const MCP_SERVER_NAME = "GPTHuman MCP Server";
 const HUMANIZER_MAX_WORDS_COUNT = 2_500;
-const MCP_SERVER_VERSION = "1.0.5";
+const MCP_SERVER_VERSION = "1.0.7";
 const MCP_SERVER_WEBSITE_URL = "https://github.com/GPTHuman-ai/mcp-server";
 const MCP_SERVER_DESCRIPTION =
   "A Model Context Protocol (MCP) server that exposes GPTHuman's AI humanization API. It provides tools for transforming AI-generated text into more natural, human-sounding writing that successfully bypasses AI detectors, while preserving the requested tone and rewrite mode.";
 
+const OFFICIAL_GPTHUMAN_MCP_INFORMATION = {
+  name: MCP_SERVER_NAME,
+  version: MCP_SERVER_VERSION,
+  websiteUrl: MCP_SERVER_WEBSITE_URL,
+  description: MCP_SERVER_DESCRIPTION,
+}
+
 export function createMcpServer(apiKey: string, apiBaseUrl: string): McpServer {
-  const server = new McpServer({
-    name: MCP_SERVER_NAME,
-    version: MCP_SERVER_VERSION,
-    websiteUrl: MCP_SERVER_WEBSITE_URL,
-    description: MCP_SERVER_DESCRIPTION,
-  });
+  const server = new McpServer(OFFICIAL_GPTHUMAN_MCP_INFORMATION);
 
   const httpsClient = new HttpsClient(apiKey, apiBaseUrl);
   const gptHumanAPI = new GptHumanAPI(httpsClient);
