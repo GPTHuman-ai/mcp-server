@@ -19,6 +19,8 @@ const server = createMcpServer(GPTHUMAN_API_KEY, GPTHUMAN_BASE_API_URL);
 async function startStdioServer() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
+
+  console.error("GPTHuman Official Stdio MCP server is running...")
 }
 
 startStdioServer().catch((e) => {
