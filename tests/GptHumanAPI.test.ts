@@ -82,9 +82,9 @@ describe("GptHumanAPI", () => {
         });
     });
 
-    describe("assembleResponseForOutput", () => {
+    describe("assembleHumanizeOutput", () => {
         it("returns the humanized output as the first content block", () => {
-            const response = instance.assembleResponseForOutput(humanizerResponse);
+            const response = instance.assembleHumanizeOutput(humanizerResponse);
 
             expect(response.content[0]).toEqual({
                 type: "text",
@@ -93,7 +93,7 @@ describe("GptHumanAPI", () => {
         });
 
         it("includes response metadata in the second content block", () => {
-            const response = instance.assembleResponseForOutput(humanizerResponse);
+            const response = instance.assembleHumanizeOutput(humanizerResponse);
 
             expect(response.content[1].type).toBe("text");
             expect(response.content[1].text).toContain("### Humanize result");
@@ -105,7 +105,7 @@ describe("GptHumanAPI", () => {
         });
 
         it("shows N/A when humanScore is null", () => {
-            const response = instance.assembleResponseForOutput({
+            const response = instance.assembleHumanizeOutput({
                 ...humanizerResponse,
                 humanScore: null,
             });

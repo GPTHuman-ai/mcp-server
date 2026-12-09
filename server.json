@@ -6,7 +6,7 @@
     "url": "https://github.com/GPTHuman-ai/mcp-server",
     "source": "github"
   },
-  "version": "1.0.4",
+  "version": "2.0.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -17,7 +17,7 @@
     {
       "registryType": "npm",
       "identifier": "@gpthuman/mcp-server",
-      "version": "1.0.4",
+      "version": "2.0.0",
       "transport": {
         "type": "stdio"
       },
