@@ -14,7 +14,7 @@ const MCP_SERVER_NAME = "GPTHuman MCP Server";
 const MCP_SERVER_VERSION = "2.0.0";
 const MCP_SERVER_WEBSITE_URL = "https://github.com/GPTHuman-ai/mcp-server";
 const MCP_SERVER_DESCRIPTION =
-  "A Model Context Protocol (MCP) server that exposes GPTHuman's AI humanization API. It provides tools for transforming AI-generated text into more natural, human-sounding writing that successfully bypasses AI detectors, while preserving the requested tone and rewrite mode.";
+  "A Model Context Protocol (MCP) server that exposes GPTHuman's AI humanization and AI detection APIs. It provides tools for transforming AI-generated text into more natural, human-sounding writing that successfully bypasses AI detectors, while preserving the requested tone and rewrite mode, and for detecting how likely a text is to have been written by a human.";
 
 const OFFICIAL_GPTHUMAN_MCP_INFORMATION = {
   name: MCP_SERVER_NAME,

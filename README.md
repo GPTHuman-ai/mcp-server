@@ -5,9 +5,12 @@
 [![Node version](https://img.shields.io/node/v/@gpthuman/mcp-server.svg)](https://nodejs.org)
 [![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-blue)](https://modelcontextprotocol.io)
 
-A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server providing access to GPTHuman's API, the leading platform for rewriting AI-generated text into more natural, human-sounding prose, with AI-detector metadata returned when available. This allows any MCP-compatible client (Cursor, Claude Desktop, etc.) to call the humanizer tool natively.
+A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server providing access to GPTHuman's API, the leading platform for rewriting AI-generated text into more natural, human-sounding prose and for detecting AI-generated content. This allows any MCP-compatible client (Cursor, Claude Desktop, etc.) to call GPTHuman's tools natively.
 
-The server is shipped as a single `humanize_text` tool that rewrites AI-generated text into a more natural, human-sounding variant, while preserving the requested tone and rewrite mode.
+The server ships two tools:
+
+- **`humanize_text`** rewrites AI-generated text into a more natural, human-sounding variant, while preserving the requested tone and rewrite mode.
+- **`ai_detector`** scores how likely a text is to have been written by a human, for the whole text and for each sentence.
 
 ## Quick Start
 
@@ -131,12 +134,68 @@ The tool returns two content blocks:
 - **Request ID:** req_xyz123
 ```
 
+### `ai_detector`
+
+Detects AI-generated content in a text and returns a human score, from 0 to 100, for the whole text and for each sentence. It calls the [`POST /v1/ai-detection`](https://docs.gpthuman.ai/api-reference/v1/ai-detection/post) endpoint.
+
+**Input parameters**
+
+| Name   | Type   | Required | Default | Description                                                                                         |
+| ------ | ------ | -------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `text` | string | Yes      | —       | The text to analyse. Must be **at least 300 characters** and **at most 150,000 characters**.        |
+
+**Output**
+
+The tool returns three content blocks:
+
+1. A guide to interpreting the score (see the table below).
+2. A markdown summary with metadata: human score, detected language, detection model version, credit usage, remaining credit balance, and the request ID.
+3. The raw API response as JSON, including the `sentences` array with each sentence's `text`, `score` and `length`.
+
+**How to interpret the score**
+
+The score is the likelihood that the text was written by a human: 100 means strongly confident it is human-written, 0 means strongly confident it is AI-generated.
+
+| Score  | Meaning                                                                            |
+| ------ | ---------------------------------------------------------------------------------- |
+| 76-100 | Very likely written by a human.                                                    |
+| 61-75  | Likely written by a human.                                                         |
+| 40-60  | Mixed signals: probably written by a human and modified by an AI, or vice versa.  |
+| 21-39  | Moderate AI content detected.                                                      |
+| 11-20  | Probably written by an AI.                                                         |
+| 0-10   | Very likely written by an AI.                                                      |
+
+**Example call (from an MCP client)**
+
+```json
+{
+  "name": "ai_detector",
+  "arguments": {
+    "text": "The text you want to analyse, of at least 300 characters, goes here..."
+  }
+}
+```
+
+**Example Output**
+```
+### AI detection result
+
+- **Human score:** 42
+- **Language detected:** en
+- **Model version:** 3.1
+- **Credits used:** 60 (balance: 940)
+- **Request ID:** detect_123
+```
+
 ## Example Prompts for MCP Clients
 
 Once the server is configured, try giving your AI agent prompts like:
 - “Humanize this generated blog intro in College tone using Balanced mode.”
 - “Rewrite this product description in Professional mode.”
 - “Use Enhanced mode but preserve the original meaning.”
+- “Check whether this essay looks AI-generated.”
+- “Run AI detection on this text and tell me which sentences score lowest.”
+- “Humanize this paragraph, then run AI detection on the result.”
 
 ## Use the Remote MCP Endpoint
 
@@ -203,6 +262,30 @@ curl --location 'https://api.gpthuman.ai/mcp' \
 - `tone`: The writing tone to use, such as `College`, `Professional`, or another supported tone.
 - `mode`: The humanization mode, such as `Balanced`.
 
+### Detect AI content
+
+Use `tools/call` with the `ai_detector` tool to score how likely a text is to have been written by a human.
+
+```bash
+curl --location 'https://api.gpthuman.ai/mcp' \
+  --header 'Content-Type: application/json' \
+  --header 'Accept: application/json, text/event-stream' \
+  --header 'Authorization: Bearer YOUR_GPTHUMAN_API_KEY' \
+  --data '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "ai_detector",
+      "arguments": {
+        "text": "The text you want to analyse, of at least 300 characters, goes here..."
+      }
+    }
+  }'
+```
+
+- `text`: The text you want to analyse, between 300 and 150,000 characters.
+
 ### When to use this option
 
 Use the remote MCP endpoint if you are building:
@@ -218,13 +301,16 @@ For desktop MCP clients like Claude Desktop, Cursor, or Windsurf, you can still 
 
 ## Credit Usage & Privacy
 
-- **Credit Usage:** Credits are consumed per word of output generated.
+- **Credit Usage:**
+  - `humanize_text`: credits are consumed per word of output generated.
+  - `ai_detector`: 1 credit per word of the analysed text. Credits are only consumed when detection succeeds.
 - **Privacy:** Submitted content is private and is **not used for retraining** AI models.
 
 ## Troubleshooting
 
 - **401:** Invalid or missing API key. Verify your `GPTHUMAN_API_KEY` is set correctly.
-- **400:** The text provided is under 300 characters or over 2,000 words.
+- **400:** The text is outside the tool's limits: 300 characters to 2,000 words for `humanize_text`, 300 to 150,000 characters for `ai_detector`.
+- **402:** Insufficient credit balance (`ai_detector`). No credits are consumed.
 - **429:** Rate limit exceeded or insufficient credits.
 - **Node version issue:** Ensure you are using Node >=22.
 - **`humanScore: null`:** The detector score is unavailable for that specific language or content type.
@@ -257,7 +343,7 @@ Available scripts:
 ```
 src/
   stdio.ts            Entry point — wires the server to the stdio transport.
-  McpServerFactory.ts Builds the McpServer and registers tools.
+  McpServerFactory.ts Builds the McpServer and registers the humanize_text and ai_detector tools.
   GptHumanAPI.ts      Wrapper around the GPTHuman REST API.
   HttpsClient.ts      Thin axios wrapper with auth and timeout.
   type.d.ts           Shared request/response interfaces.

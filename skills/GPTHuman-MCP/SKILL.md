@@ -38,3 +38,17 @@ Call the `humanize_text` tool with the following parameters:
   
 - **Scenario 2:** The user asks "Rewrite this product description in Professional mode."
   - **Action:** Call `humanize_text` with the user's text and `mode="Professional"`.
+
+## AI Detection
+
+The GPTHuman MCP server also provides the `ai_detector` tool. Use it when the user asks you to:
+- Check whether a text was written by an AI or by a human
+- Get the human score of a text, or find which sentences look AI-generated
+- Verify the result of `humanize_text`
+
+Call `ai_detector` with:
+- `text` (required): The text to analyse. It must be at least 300 characters and at most 150,000 characters.
+
+The tool returns a human score from 0 to 100 for the whole text (100 = very likely human, 0 = very likely AI), a guide to interpreting it, and the raw API response, whose `sentences` array gives each sentence's score. Detection costs 1 credit per word, so only run it when the user asks for it.
+
+When presenting the result, give the overall human score and what it means, and point out the sentences with the lowest scores if the user wants to know what to rewrite.
