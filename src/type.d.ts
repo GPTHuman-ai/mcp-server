@@ -22,3 +22,25 @@ export interface HumanizerResponse {
   charCount: number;
   timestamp: string;
 }
+
+export interface AiDetectorRequest {
+  text: string;
+}
+
+interface AiDetectorSentence {
+  text: string;
+  score: number;
+  length: number;
+}
+
+export interface AiDetectorResponse {
+  id: string;
+  status: number;
+  score: number;
+  sentences: AiDetectorSentence[];
+  language: string;
+  version: string;
+  creditUsage: number;
+  balance: number;
+  timestamp: string;
+}

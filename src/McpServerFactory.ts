@@ -3,18 +3,58 @@ import { GptHumanAPI } from "./GptHumanAPI";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-const MCP_SERVER_NAME = "GPTHuman MCP Server";
+
+// -- Constants
+const AI_DETECTION_MIN_CHARACTERS = 300;
+const AI_DETECTION_MAX_CHARACTERS = 150_000;
 const HUMANIZER_MAX_WORDS_COUNT = 2_500;
-const MCP_SERVER_VERSION = "1.0.7";
+// -- End of Constants
+
+const MCP_SERVER_NAME = "GPTHuman MCP Server";
+const MCP_SERVER_VERSION = "2.0.0";
 const MCP_SERVER_WEBSITE_URL = "https://github.com/GPTHuman-ai/mcp-server";
 const MCP_SERVER_DESCRIPTION =
-  "A Model Context Protocol (MCP) server that exposes GPTHuman's AI humanization API. It provides tools for transforming AI-generated text into more natural, human-sounding writing that successfully bypasses AI detectors, while preserving the requested tone and rewrite mode.";
+  "A Model Context Protocol (MCP) server that exposes GPTHuman's AI humanization and AI detection APIs. It provides tools for transforming AI-generated text into more natural, human-sounding writing that successfully bypasses AI detectors, while preserving the requested tone and rewrite mode, and for detecting how likely a text is to have been written by a human.";
 
 const OFFICIAL_GPTHUMAN_MCP_INFORMATION = {
   name: MCP_SERVER_NAME,
   version: MCP_SERVER_VERSION,
   websiteUrl: MCP_SERVER_WEBSITE_URL,
   description: MCP_SERVER_DESCRIPTION,
+}
+
+/**
+ * Turns a non-200 API body into a readable message.
+ * Handles the documented `{ status, error, description }` shape, `{ message }`, plain strings and Errors.
+ */
+export function formatApiError(data: unknown): string {
+  if (!data) {
+    return "Unknown error";
+  }
+  if (typeof data === "string") {
+    return data;
+  }
+  if (data instanceof Error) {
+    return data.message;
+  }
+
+  const typedData = data as { error?: unknown; description?: unknown; message?: unknown };
+  const error = typeof typedData.error === "string" ? typedData.error : null;
+  const description = typeof typedData.description === "string" ? typedData.description : null;
+
+  if (error && description) {
+    return `${error}: ${description}`;
+  }
+  if (description) {
+    return description;
+  }
+  if (error) {
+    return error;
+  }
+  if (typeof typedData.message === "string") {
+    return typedData.message;
+  }
+  return JSON.stringify(data, null, 2);
 }
 
 export function createMcpServer(apiKey: string, apiBaseUrl: string): McpServer {
@@ -72,25 +112,7 @@ export function createMcpServer(apiKey: string, apiBaseUrl: string): McpServer {
         );
 
         if (statusCode !== 200) {
-          let stringError = "Unknown error";
-          if (data) {
-            if (typeof data === "string") {
-              stringError = data;
-            } else if (data instanceof Error) {
-              stringError = data.message;
-            } else {
-              // Try to extract a specific error message if present, otherwise stringify the whole object
-              const typedData = data as any;
-              if (typedData.error && typeof typedData.error === "string") {
-                stringError = typedData.error;
-              } else if (typedData.message && typeof typedData.message === "string") {
-                stringError = typedData.message;
-              } else {
-                stringError = JSON.stringify(data, null, 2);
-              }
-            }
-          }
-          const completeError = `An error occurred while humanizing the text (Status ${statusCode}): ${stringError}`;
+          const completeError = `An error occurred while humanizing the text (Status ${statusCode}): ${formatApiError(data)}`;
           return {
             content: [
               {
@@ -101,7 +123,7 @@ export function createMcpServer(apiKey: string, apiBaseUrl: string): McpServer {
           };
         }
 
-        return gptHumanAPI.assembleResponseForOutput(data);
+        return gptHumanAPI.assembleHumanizeOutput(data);
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         return {
@@ -115,6 +137,63 @@ export function createMcpServer(apiKey: string, apiBaseUrl: string): McpServer {
       }
     },
   );
+
+  // -- Register AI-detector Tool (v1)
+  server.registerTool(
+    "ai_detector",
+    {
+      title: "AI Detection",
+      description:
+          `Detects AI content in a given text and returns the likelihood of the text being written by a human, with a per-sentence breakdown. Input must be at least ${AI_DETECTION_MIN_CHARACTERS} characters and must not exceed ${AI_DETECTION_MAX_CHARACTERS.toLocaleString("en-US")} characters.`,
+      annotations: {
+          title: "Detect how likely a text is to have been written by an AI.",
+          openWorldHint: true,
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+      },
+      inputSchema: {
+          text: z
+              .string()
+              .min(AI_DETECTION_MIN_CHARACTERS, `Text must be at least ${AI_DETECTION_MIN_CHARACTERS} characters long.`)
+              .max(AI_DETECTION_MAX_CHARACTERS, `Text must not exceed ${AI_DETECTION_MAX_CHARACTERS} characters.`)
+              .describe(
+                  `The text to detect AI content in. Must be at least ${AI_DETECTION_MIN_CHARACTERS} characters and must not exceed ${AI_DETECTION_MAX_CHARACTERS} characters.`,
+              ),
+      },
+  },
+    async ({ text }) => {
+      try {
+        const { data, statusCode } = await gptHumanAPI.aiDetector(
+          text,
+        );
+
+        if (statusCode !== 200) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `An error occurred while detecting AI content in the text (Status ${statusCode}): ${formatApiError(data)}`,
+              },
+            ],
+          };
+        }
+
+        return gptHumanAPI.assembleAiDetectorOutput(data);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        return {
+          content: [
+            {
+              type: "text",
+              text: `An unexpected error occurred while detecting AI content in the text: ${errorMessage}`,
+            },
+          ],
+        };
+
+      }
+    },
+  )
 
   return server;
 }

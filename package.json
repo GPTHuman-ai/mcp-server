@@ -1,8 +1,8 @@
 {
   "name": "@gpthuman/mcp-server",
   "mcpName": "io.github.GPTHuman-ai/humanizer",
-  "version": "1.0.7",
-  "description": "Model Context Protocol (MCP) server providing access to GPTHuman's API, the leading platform for transforming AI-generated text into natural, human-sounding content that successfully bypasses AI detectors.",
+  "version": "2.0.0",
+  "description": "Model Context Protocol (MCP) server providing access to GPTHuman's API, the leading platform for transforming AI-generated text into natural, human-sounding content that successfully bypasses AI detectors, and for detecting AI-generated content.",
   "author": "GPTHuman",
   "homepage": "https://github.com/GPTHuman-ai/mcp-server",
   "bugs": {
@@ -18,6 +18,8 @@
     "humanize-text",
     "mcp-server",
     "ai-detector",
+    "ai-detection",
+    "ai-content-detection",
     "ai-humanizer",
     "ai",
     "paraphraser",
